@@ -128,9 +128,11 @@ export default function VendaDetalheModal({ saleId, onClose, onDeleted, canDelet
                     <tr>
                       <th>Produto</th>
                       <th>Código</th>
+                      {venda.ve_custo && <th>Categoria</th>}
                       <th style={{ textAlign: 'right' }}>Qtd</th>
                       <th style={{ textAlign: 'right' }}>Preço unit.</th>
                       <th style={{ textAlign: 'right' }}>Subtotal</th>
+                      {venda.ve_custo && <th style={{ textAlign: 'right' }}>Custo</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -138,9 +140,11 @@ export default function VendaDetalheModal({ saleId, onClose, onDeleted, canDelet
                       <tr key={i}>
                         <td>{item.product_name}</td>
                         <td className={styles.codeCell}>{item.product_code}</td>
+                        {venda.ve_custo && <td>{item.category ?? '—'}</td>}
                         <td style={{ textAlign: 'right' }}>{item.quantity}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(item.unit_price)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmt(item.subtotal)}</td>
+                        {venda.ve_custo && <td style={{ textAlign: 'right' }}>{fmt(Math.round(item.unit_cost * item.quantity * 100) / 100)}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -167,6 +171,18 @@ export default function VendaDetalheModal({ saleId, onClose, onDeleted, canDelet
                   <span>Total</span>
                   <strong>{fmt(venda.total)}</strong>
                 </div>
+                {venda.ve_custo && (() => {
+                  /* Só admin. Custo dos itens, não o total_cost gravado, para bater com a coluna acima. */
+                  const custo = Math.round(venda.items.reduce((s, i) => s + i.unit_cost * i.quantity, 0) * 100) / 100
+                  const margem = Math.round((venda.total - custo) * 100) / 100
+                  const pct = venda.total > 0 ? Math.round((margem / venda.total) * 100) : 0
+                  return (
+                    <>
+                      <div className={styles.summaryLine}><span>Custo</span><span>{fmt(custo)}</span></div>
+                      <div className={styles.summaryLine}><span>Margem</span><span>{fmt(margem)} ({pct}%)</span></div>
+                    </>
+                  )
+                })()}
               </div>
 
               {/*

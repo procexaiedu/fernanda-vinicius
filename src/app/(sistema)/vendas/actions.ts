@@ -132,6 +132,8 @@ export interface VendaDetail {
   discount_amount: number
   total: number
   total_cost: number
+  /** Admin: o detalhe mostra categoria, custo e margem (o "olhinho" da lista, 26/11). */
+  ve_custo: boolean
   payment_summary: string | null
   status: string
   notes: string | null
@@ -139,6 +141,7 @@ export interface VendaDetail {
     id: string
     product_name: string
     product_code: string
+    category: string | null
     quantity: number
     unit_price: number
     unit_cost: number
@@ -990,7 +993,7 @@ export async function buscarDetalheVenda(saleId: string): Promise<{ data: VendaD
       .single(),
     admin
       .from('sale_items')
-      .select('id, quantity, unit_price, unit_cost, subtotal, products(name, code)')
+      .select('id, quantity, unit_price, unit_cost, subtotal, products(name, code, category)')
       .eq('sale_id', saleId),
     admin
       .from('sale_payments')
@@ -1077,6 +1080,7 @@ export async function buscarDetalheVenda(saleId: string): Promise<{ data: VendaD
       discount_amount: Number(s.discount_amount),
       total:           Number(s.total),
       total_cost:      veCusto ? Number(s.total_cost) : 0,
+      ve_custo:        veCusto,
       payment_summary: s.payment_summary,
       status:          s.status,
       notes:           s.notes,
@@ -1084,6 +1088,7 @@ export async function buscarDetalheVenda(saleId: string): Promise<{ data: VendaD
         id:           i.id,
         product_name: i.products?.name ?? '—',
         product_code: codigo(i.products?.code),
+        category:     i.products?.category ?? null,
         quantity:     i.quantity,
         unit_price:   Number(i.unit_price),
         unit_cost:    veCusto ? Number(i.unit_cost) : 0,

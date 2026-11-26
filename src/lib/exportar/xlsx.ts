@@ -128,20 +128,38 @@ function zip(arquivos: { nome: string; conteudo: string }[]): Uint8Array {
   return out
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- abas com linhas de tipos diferentes no mesmo arquivo
+export interface AbaXlsx<T = any> {
+  nome: string
+  linhas: T[]
+  colunas: ColunaXlsx<T>[]
+}
+
 /** Monta o .xlsx (uma aba). Devolve os bytes, prontos para um Blob. */
 export function montarXlsx<T>(linhas: T[], colunas: ColunaXlsx<T>[], aba = 'Planilha'): Uint8Array {
-  const nomeAba = xml(aba.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31))
+  return montarXlsxAbas([{ nome: aba, linhas, colunas }])
+}
+
+/**
+ * Várias abas num arquivo só (chamado #35, 26/11/2026: "Vendas" + "Produtos").
+ * Um botão, um arquivo: a gestora não precisa escolher qual relatório baixar.
+ */
+export function montarXlsxAbas(abas: AbaXlsx[]): Uint8Array {
+  const nomes = abas.map(a => xml(a.nome.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)))
+  const overrides = abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+  const sheets = abas.map((_, i) => `<sheet name="${nomes[i]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
+  const rels = abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
   return zip([
     { nome: '[Content_Types].xml', conteudo: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { nome: '_rels/.rels', conteudo: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
     { nome: 'xl/workbook.xml', conteudo: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${nomeAba}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets}</sheets></workbook>` },
     { nome: 'xl/_rels/workbook.xml.rels', conteudo: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}<Relationship Id="rId${abas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
     { nome: 'xl/styles.xml', conteudo: ESTILOS },
-    { nome: 'xl/worksheets/sheet1.xml', conteudo: planilha(linhas, colunas) },
+    ...abas.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, conteudo: planilha(a.linhas, a.colunas) })),
   ])
 }
 

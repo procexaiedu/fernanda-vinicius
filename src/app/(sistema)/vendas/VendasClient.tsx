@@ -6,11 +6,11 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  ChevronUp, ChevronDown, ArrowLeftRight, BarChart2, Pencil, Plus, Monitor, Trash2, Wrench, Download,
+  ChevronUp, ChevronDown, ArrowLeftRight, Eye, Pencil, Plus, Monitor, Trash2, Wrench, Download,
 } from 'lucide-react'
-import { montarXlsx, baixarXlsx, dataXlsx, type ColunaXlsx } from '@/lib/exportar/xlsx'
+import { montarXlsxAbas, baixarXlsx, dataXlsx, type ColunaXlsx } from '@/lib/exportar/xlsx'
 import { nomeArquivo } from '@/lib/exportar/csv'
-import { pecasParaExportar, type PecasDaVenda } from './exportar'
+import { pecasParaExportar, type PecasDaVenda, type ItemVendido } from './exportar'
 import btn from '@/components/ui/Button.module.css'
 import Badge from '@/components/ui/Badge'
 import SeletorPeriodo from '@/components/ui/SeletorPeriodo'
@@ -274,7 +274,8 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
   const periodoPassaDoCorte = !!corte && !closing && (!dateFrom || (vendaMaisAntiga !== null && dateFrom < vendaMaisAntiga))
 
   /*
-   * Excel (chamado #35): uma linha por venda, exatamente o que a lista mostra
+   * Excel (chamado #35): aba "Vendas" com uma linha por venda e aba "Produtos"
+   * com uma linha por peça (26/11). Aba Vendas: exatamente o que a lista mostra
    * (mesmo filtro e ordem), com os códigos vendidos numa coluna. Os códigos e o
    * custo vêm do servidor, que confere a loja e o papel (só admin).
    */
@@ -302,7 +303,37 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
       { titulo: 'Custo',            valor: s => s.p?.custo ?? null, formato: 'dinheiro', largura: 12 },
       { titulo: 'Margem',           valor: s => (s.p ? centavos(s.total - s.p.custo) : null), formato: 'dinheiro', largura: 12 },
     ]
-    baixarXlsx(montarXlsx(linhas, colunas, 'Vendas'), nomeArquivo('vendas', new Date()).replace(/\.csv$/, '.xlsx'))
+    /* Aba "Produtos": uma linha por peça, na ordem da lista de vendas. */
+    const vendaPorId = new Map(filtered.map(s => [s.id, s]))
+    const ordemVenda = new Map(filtered.map((s, i) => [s.id, i]))
+    type LinhaItem = ItemVendido & { v: SaleRow }
+    const itens: LinhaItem[] = r.itens
+      .filter(i => vendaPorId.has(i.saleId))
+      .map(i => ({ ...i, v: vendaPorId.get(i.saleId)! }))
+      .sort((a, b) => ordemVenda.get(a.saleId)! - ordemVenda.get(b.saleId)!)
+    const colunasItens: ColunaXlsx<LinhaItem>[] = [
+      { titulo: 'Data venda',        valor: i => dataXlsx(i.v.sale_date), largura: 12 },
+      { titulo: 'Vendedora',         valor: i => i.v.seller_name ?? '', largura: 16 },
+      { titulo: 'Código',            valor: i => i.codigo, largura: 14 },
+      { titulo: 'Descrição',         valor: i => i.descricao, largura: 32 },
+      { titulo: 'Categoria',         valor: i => i.categoria, largura: 16 },
+      { titulo: 'Coleção (compra)',  valor: i => i.colecao, largura: 14 },
+      { titulo: 'Entrada na loja',   valor: i => dataXlsx(i.entrada), largura: 14 },
+      { titulo: 'Qtd',               valor: i => i.quantidade, largura: 6 },
+      { titulo: 'Preço unit.',       valor: i => i.precoUnit, formato: 'dinheiro', largura: 12 },
+      { titulo: 'Valor bruto',       valor: i => i.valorBruto, formato: 'dinheiro', largura: 13 },
+      { titulo: 'Custo unit.',       valor: i => i.custoUnit, formato: 'dinheiro', largura: 12 },
+      { titulo: 'Custo',             valor: i => i.custo, formato: 'dinheiro', largura: 12 },
+      { titulo: 'Margem',            valor: i => centavos(i.valorBruto - i.custo), formato: 'dinheiro', largura: 12 },
+      { titulo: 'Cliente',           valor: i => i.v.customer_name ?? '', largura: 24 },
+    ]
+    baixarXlsx(
+      montarXlsxAbas([
+        { nome: 'Vendas', linhas, colunas },
+        { nome: 'Produtos', linhas: itens, colunas: colunasItens },
+      ]),
+      nomeArquivo('vendas', new Date()).replace(/\.csv$/, '.xlsx'),
+    )
   }
 
   // Stats refletem o período e filtros ativos
@@ -613,8 +644,8 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
                   </td>
                   <td onClick={e => e.stopPropagation()}>
                     <div style={{ display: 'inline-flex', gap: 4 }}>
-                      <button className="icon-btn" onClick={() => setDetalheId(s.id)} title="Ver detalhe">
-                        <BarChart2 size={13} />
+                      <button className="icon-btn" onClick={() => setDetalheId(s.id)} title="Ver a venda completa">
+                        <Eye size={13} />
                       </button>
                       <Link className="icon-btn" href={`/vendas/${s.id}/editar`} title="Editar venda">
                         <Pencil size={13} />
