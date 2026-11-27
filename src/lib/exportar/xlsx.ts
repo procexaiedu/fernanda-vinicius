@@ -96,7 +96,7 @@ function crc32(b: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0
 }
 
-function zip(arquivos: { nome: string; conteudo: string }[]): Uint8Array {
+export function zip(arquivos: { nome: string; conteudo: string }[]): Uint8Array {
   const enc = new TextEncoder()
   const partes: Uint8Array[] = []
   const central: Uint8Array[] = []

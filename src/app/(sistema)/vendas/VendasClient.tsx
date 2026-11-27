@@ -6,9 +6,10 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  ChevronUp, ChevronDown, ArrowLeftRight, Eye, Pencil, Plus, Monitor, Trash2, Wrench, Download,
+  ChevronUp, ChevronDown, ArrowLeftRight, Eye, FileCode, Pencil, Plus, Monitor, Trash2, Wrench, Download,
 } from 'lucide-react'
-import { montarXlsxAbas, baixarXlsx, dataXlsx, type ColunaXlsx } from '@/lib/exportar/xlsx'
+import { montarXlsxAbas, baixarXlsx, dataXlsx, zip, type ColunaXlsx } from '@/lib/exportar/xlsx'
+import { xmlDoMes } from './xmlDoMes'
 import { nomeArquivo } from '@/lib/exportar/csv'
 import { pecasParaExportar, type PecasDaVenda, type ItemVendido } from './exportar'
 import btn from '@/components/ui/Button.module.css'
@@ -336,6 +337,35 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
     )
   }
 
+  /*
+   * XML das notas do mês para a contadora (26/11/2026). Padrão: o mês passado
+   * até o dia 10 (fechamento), depois o mês corrente.
+   */
+  const [mesXml, setMesXml] = useState(() => {
+    const d = new Date()
+    if (d.getDate() <= 10) d.setMonth(d.getMonth() - 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })
+  const [baixandoXml, setBaixandoXml] = useState(false)
+  const [msgXml, setMsgXml] = useState<string | null>(null)
+  async function baixarXmlDoMes() {
+    const [ano, mes] = mesXml.split('-').map(Number)
+    if (!ano || !mes) return
+    setBaixandoXml(true); setMsgXml(null)
+    const r = await xmlDoMes(ano, mes)
+    setBaixandoXml(false)
+    if (!r.success) { setMsgXml(r.error); return }
+    const bytes = zip(r.arquivos)
+    const blob = new Blob([bytes as BlobPart], { type: 'application/zip' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `xml-nfce-${mesXml}.zip`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setMsgXml(`${r.total} nota${r.total === 1 ? '' : 's'} no arquivo.`)
+  }
+
   // Stats refletem o período e filtros ativos
   const totalRevenue = filtered.reduce((s, v) => s + v.total, 0)
   const avgTicket    = filtered.length ? totalRevenue / filtered.length : 0
@@ -479,6 +509,27 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
                 {exportando ? 'Exportando...' : 'Exportar'}
               </span>
             </button>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} title="Baixar os XML das notas fiscais do mês, para a contadora">
+              <input
+                type="month"
+                value={mesXml}
+                onChange={e => setMesXml(e.target.value)}
+                aria-label="Mês dos XML"
+                style={{ fontSize: 12, padding: '3px 6px', background: 'transparent', color: 'inherit', border: '1px solid var(--border)', borderRadius: 6 }}
+              />
+              <button
+                type="button"
+                className={`${btn.btn} ${btn.ghost} ${btn.sm}`}
+                onClick={baixarXmlDoMes}
+                disabled={baixandoXml || !mesXml}
+              >
+                <span className={btn.label}>
+                  <FileCode size={14} />
+                  {baixandoXml ? 'Baixando...' : 'XML do mês'}
+                </span>
+              </button>
+            </span>
+            {msgXml && <span role="status" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{msgXml}</span>}
           </div>
         )}
       </div>
