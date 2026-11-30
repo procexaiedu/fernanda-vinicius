@@ -127,6 +127,28 @@ export async function enviarTransferencia(dados: {
   const idRequisicao = idDeRequisicaoValido(dados.clientRequestId)
   const supa = createAdminClient()
 
+  /*
+   * Devolução: a pilha pode misturar peças de várias consignações (Fernanda,
+   * 30/11, chamado #40). O banco separa cada peça pela consignação de onde
+   * veio e grava uma devolução por consignação, numa transação só. A escolhida
+   * na tela só desempata peça que veio em mais de uma.
+   */
+  if (kind === 'devolucao_consignacao') {
+    const { data: d, error: e } = await supa.rpc('enviar_devolucao_agrupada', {
+      ...args,
+      p_client_request_id: idRequisicao,
+      p_consignacao_id:    dados.consignacaoId,
+    })
+    if (e?.code === 'PGRST202') {
+      return { success: false, error: 'O banco ainda não tem a devolução agrupada (migration 20261130). Avise o suporte.' }
+    }
+    if (e) return { success: false, error: e.message }
+    const rd = d as { success: boolean; error?: string; transfer_id?: string; auto_recebida?: boolean }
+    if (!rd.success) return { success: false, error: rd.error ?? 'Erro ao enviar.' }
+    revalidarTudo()
+    return { success: true, transfer_id: rd.transfer_id, autoRecebida: rd.auto_recebida }
+  }
+
   let { data, error } = await supa.rpc('enviar_transferencia',
     idRequisicao ? { ...comTipo, p_client_request_id: idRequisicao } : comTipo)
 
