@@ -210,7 +210,14 @@ export default function TransferenciasClient({
                     <td className="col-date">{dataHora(r.sent_at)}</td>
                     <td>
                       <span className={styles.rota}>{r.de} <span className={styles.seta}>→</span> {r.para}</span>
-                      {r.kind !== 'transferencia' && <span className={styles.tipo}>{ROTULO_TIPO[r.kind]}</span>}
+                      {r.kind !== 'transferencia' && (
+                        <span className={styles.tipo}>
+                          {ROTULO_TIPO[r.kind]}
+                          {r.kind === 'devolucao_consignacao' && r.consignacao_sent_at && (
+                            <> · consignação de {new Date(r.consignacao_sent_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</>
+                          )}
+                        </span>
+                      )}
                       {r.notes && <span className={styles.obs}>{r.notes}</span>}
                     </td>
                     <td className={`${styles.num} col-num`}>

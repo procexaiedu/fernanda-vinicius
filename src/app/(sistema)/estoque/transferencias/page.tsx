@@ -46,6 +46,9 @@ export interface Romaneio {
   /* Desde 05/10/2026 (migration 20261005_transferencia_duas_pontas). */
   kind: TipoRomaneio
   consignacao_id: string | null
+  /* Devolução: quando saiu a consignação que está voltando (30/11/2026: a
+   * lista precisa dizer de qual consignação é cada devolução). */
+  consignacao_sent_at: string | null
   /* Acerto da consignação entre lojas. Só vem para admin. */
   acerto_at: string | null
   /* Lote do fornecedor com falta: a admin decide se desconta da compra
@@ -137,15 +140,19 @@ export default async function TransferenciasPage({ searchParams }: PageProps) {
     .order('sent_at', { ascending: false })
   if (escopo) qAbertas = qAbertas.eq('to_store_id', escopo)
 
-  const [transfRes, storesRes, abertasRes] = await Promise.all([
+  const [transfRes, storesRes, abertasRes, idasRes] = await Promise.all([
     q,
     supa.from('stores').select('id, name').order('name'),
     isAdmin ? qAbertas : Promise.resolve({ data: [], error: null }),
+    // Data de cada consignação, para a devolução dizer de qual é.
+    supa.from('transfers').select('id, sent_at').eq('kind', 'consignacao'),
   ])
 
   /* Erro de leitura é erro na tela, não lista vazia (ver CLAUDE.md). */
   if (transfRes.error) throw new Error(`Não foi possível ler as transferências: ${transfRes.error.message}`)
   if (abertasRes.error) throw new Error(`Não foi possível ler as consignações: ${abertasRes.error.message}`)
+  if (idasRes.error) throw new Error(`Não foi possível ler as consignações: ${idasRes.error.message}`)
+  const dataDaIda = new Map((idasRes.data as Array<{ id: string; sent_at: string }>).map(i => [i.id, i.sent_at]))
 
   const primeiro = (v: unknown) => (Array.isArray(v) ? v[0] : v)
 
@@ -180,6 +187,7 @@ export default async function TransferenciasPage({ searchParams }: PageProps) {
       totals:        totaisSemCusto((r.totals ?? null) as Romaneio['totals']),
       kind:          tipoRomaneio(r.kind),
       consignacao_id:(r.consignacao_id ?? null) as string | null,
+      consignacao_sent_at: r.consignacao_id ? dataDaIda.get(r.consignacao_id as string) ?? null : null,
       acerto_at:     isAdmin ? (r.acerto_at ?? null) as string | null : null,
       falta_decisao: isAdmin ? (r.falta_decisao ?? null) as Romaneio['falta_decisao'] : null,
       falta_valor:   isAdmin && r.falta_valor != null ? Number(r.falta_valor) : null,
