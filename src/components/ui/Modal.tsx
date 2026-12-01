@@ -13,9 +13,15 @@ interface ModalProps {
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'xl2'
   /** Oculta o header padrão (título + X). Use quando o conteúdo tiver cabeçalho próprio. */
   hideHeader?: boolean
+  /**
+   * Abre acima de outra camada fixa. O detalhe da compra é um overlay próprio
+   * em z-index 1000; um Modal comum (100) abria por baixo dele, invisível
+   * ("cliquei em Devolver peças e não abriu nada", Fernanda, 01/12/2026).
+   */
+  acimaDeTudo?: boolean
 }
 
-export default function Modal({ isOpen, onClose, title, children, size = 'md', hideHeader = false }: ModalProps) {
+export default function Modal({ isOpen, onClose, title, children, size = 'md', hideHeader = false, acimaDeTudo = false }: ModalProps) {
   const [mounted, setMounted] = useState(false)
   const didMouseDownOnBackdrop = useRef(false)
 
@@ -41,6 +47,7 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', h
   return createPortal(
     <div
       className={styles.backdrop}
+      style={acimaDeTudo ? { zIndex: 1100 } : undefined}
       role="presentation"
       onMouseDown={(e) => { didMouseDownOnBackdrop.current = e.target === e.currentTarget }}
       onClick={() => { if (didMouseDownOnBackdrop.current) onClose() }}

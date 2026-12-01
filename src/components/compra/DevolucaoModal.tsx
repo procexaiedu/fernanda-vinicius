@@ -139,7 +139,7 @@ export default function DevolucaoModal({ consignmentId, falta, onFechar, onDevol
   }
 
   return (
-    <Modal isOpen title="Devolver peças à fornecedora" size="lg" onClose={onFechar}>
+    <Modal isOpen acimaDeTudo title="Devolver peças à fornecedora" size="lg" onClose={onFechar}>
       <div className={styles.corpo}>
         <div className={styles.bipeArea}>
           <ScanLine size={18} className={styles.bipeIcone} />
