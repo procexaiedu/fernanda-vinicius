@@ -1,5 +1,6 @@
 'use server'
 
+import { validarCpf } from '@/lib/cpf'
 import { revalidatePath } from 'next/cache'
 import { getProfile, lojaDoEscopo } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -103,6 +104,12 @@ export interface NotaDaVenda {
   motivo?: string
   /** A conferência falhou (rede): não é "não emite", é "não sei agora". */
   falhou?: boolean
+  /**
+   * CPF que vem preenchido no passo "CPF na nota?" (01/12/2026): o da venda,
+   * se já tiver, senão o do cadastro da cliente. Só sugestão: quem decide é a
+   * vendedora na hora de emitir.
+   */
+  cpfSugerido?: string | null
 }
 
 const MSG_NAO_CONFERI =
@@ -128,7 +135,7 @@ export async function vendaEmiteNota(saleId: string): Promise<NotaDaVenda> {
 
   const admin = createAdminClient()
   const [vendaRes, itensRes] = await Promise.all([
-    admin.from('sales').select('store_id').eq('id', saleId).maybeSingle(),
+    admin.from('sales').select('store_id, destinatario_cpf, customers(cpf)').eq('id', saleId).maybeSingle(),
     admin.from('sale_items').select('products(is_service)').eq('sale_id', saleId),
   ])
   if (vendaRes.error || itensRes.error || !itensRes.data) {
@@ -152,12 +159,23 @@ export async function vendaEmiteNota(saleId: string): Promise<NotaDaVenda> {
   })
   if (soConserto) return { emite: false, motivo: 'Venda só de conserto: conserto não entra na nota fiscal.' }
 
-  return { emite: true }
+  const cliente = (Array.isArray((vendaRes.data as any).customers)
+    ? (vendaRes.data as any).customers[0]
+    : (vendaRes.data as any).customers) as { cpf: string | null } | null
+  const cpfSugerido = ((vendaRes.data as any).destinatario_cpf || cliente?.cpf || '').replace(/\D/g, '') || null
+
+  return { emite: true, cpfSugerido }
 }
 
 // ─── Emitir ───────────────────────────────────────────────────────────────────
 
-export async function emitirNotaDaVenda(saleId: string): Promise<ResultadoFiscal> {
+/**
+ * `cpfNaNota` (01/12/2026, pedido do Felipe): o passo "CPF na nota?" antes de
+ * emitir. `undefined` = comportamento antigo (usa o CPF gravado na venda);
+ * string = esse CPF vai na nota; `null` ou vazio = nota sem CPF. A escolha é
+ * gravada na venda antes de montar a nota, para o detalhe e o cupom baterem.
+ */
+export async function emitirNotaDaVenda(saleId: string, cpfNaNota?: string | null): Promise<ResultadoFiscal> {
   /* Chave geral desligada: recusa antes de tocar em banco ou provedor. A tela
    * já mostra "Em breve"; isto barra quem chamar a action direto. */
   if (!EMISSAO_NOTA_ATIVA) return { success: false, error: MSG_EMISSAO_EM_BREVE }
@@ -194,6 +212,19 @@ export async function emitirNotaDaVenda(saleId: string): Promise<ResultadoFiscal
       telefone: (venda as any).customers?.phone ?? null,
       loja:     (venda as any).stores?.name     ?? null,
     }
+  }
+
+  // ── O CPF escolhido no passo "CPF na nota?" ──
+  if (cpfNaNota !== undefined) {
+    const cpf = (cpfNaNota ?? '').replace(/\D/g, '') || null
+    if (cpf && !validarCpf(cpf)) {
+      return { success: false, error: 'CPF inválido. Confira os números ou emita sem CPF.' }
+    }
+    if (cpf !== ((venda as any).destinatario_cpf || null)) {
+      const { error: erroCpf } = await admin.from('sales').update({ destinatario_cpf: cpf }).eq('id', saleId)
+      if (erroCpf) return { success: false, error: `Não foi possível gravar o CPF da nota: ${erroCpf.message}` }
+    }
+    ;(venda as any).destinatario_cpf = cpf
   }
 
   // ── O emitente da loja ──

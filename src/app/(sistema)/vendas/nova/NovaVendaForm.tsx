@@ -980,7 +980,6 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
    * prometeu pagar — e a venda fiada nem salvava, por "faltar" pagamento.
    */
   const [destinatarioCpf, setDestinatarioCpf] = useState(editSale?.destinatarioCpf ? maskCpf(editSale.destinatarioCpf) : '')
-  const [cpfAberto, setCpfAberto] = useState(false)
 
   const [aceitouFiado, setAceitouFiado] = useState(editSale?.fiado ?? false)
   /* Troco: dinheiro recebido a mais só vale se quem está no balcão marcar. */
@@ -2037,14 +2036,8 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
                   {selectedCustomer.name}
                 </button>
                 {selectedCustomer.phone && <span className={styles.selectedCustomerMeta}>{formatarTelefone(selectedCustomer.phone)}</span>}
-                <button
-                  type="button"
-                  className={styles.cpfBtn}
-                  onClick={() => setCpfAberto(v => !v)}
-                  title="CPF para a nota fiscal"
-                >
-                  {destinatarioCpf ? `CPF ${destinatarioCpf}` : '+ CPF na nota'}
-                </button>
+                {/* "+ CPF na nota" saiu em 01/12/2026: o CPF é perguntado no passo
+                    "CPF na nota?" do painel da nota, na hora de emitir. */}
                 <button className={styles.clearCustomerBtn} onClick={() => selectCustomer(null, '')}>
                   <X size={12} />
                 </button>
@@ -2057,24 +2050,6 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
                 customers={clientesDaLoja}
                 storeId={storeId}
               />
-            )}
-            {selectedCustomer && cpfAberto && (
-              <div className={styles.cpfBox}>
-                <label>
-                  <span>CPF na nota fiscal</span>
-                  <input
-                    className={styles.createInput}
-                    value={destinatarioCpf}
-                    onChange={e => setDestinatarioCpf(maskCpf(e.target.value))}
-                    placeholder="000.000.000-00"
-                    inputMode="numeric"
-                    autoFocus
-                  />
-                </label>
-                <span className={styles.cpfDica}>
-                  Opcional. Só entra se a cliente pedir a nota no CPF dela.
-                </span>
-              </div>
             )}
           </div>
 

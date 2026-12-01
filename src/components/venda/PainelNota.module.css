@@ -87,3 +87,21 @@
   color: inherit; font-family: inherit; font-size: 12px; font-weight: 600;
   padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer;
 }
+
+/* Passo "CPF na nota?" antes de emitir (01/12/2026). */
+.painelCpf { display: flex; flex-direction: column; gap: 10px; }
+.painelCpfCampo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.painelCpfCampo input {
+  height: 36px; padding: 0 12px; max-width: 260px;
+  background: var(--bg-elevated); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: 15px; font-family: inherit; letter-spacing: .02em;
+}
+.painelCpfCampo input:focus { outline: none; border-color: var(--accent); }
+.painelCpfAcoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.btnSemCpf {
+  height: 32px; padding: 0 14px; background: none;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  color: var(--text-primary); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.btnSemCpf:hover { background: var(--bg-elevated); }

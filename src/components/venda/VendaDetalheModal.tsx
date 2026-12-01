@@ -9,6 +9,7 @@ import { buscarDetalheVenda, deletarVenda, type VendaDetail } from '@/app/(siste
 import styles from '@/app/(sistema)/vendas/VendasClient.module.css'
 import { formatarDinheiro } from '@/lib/dinheiro'
 import { linkDaNotaNoWhatsApp } from '@/lib/fiscal/enviarDanfe'
+import { mascararCpf, validarCpf } from '@/lib/cpf'
 import { EMISSAO_NOTA_ATIVA, MSG_EMISSAO_EM_BREVE } from '@/lib/fiscal/emissaoAtiva'
 
 /* Dinheiro: um formatador só para o sistema — ver src/lib/dinheiro.ts */
@@ -345,10 +346,18 @@ function BlocoFiscal({ saleId, nfce, cpf, cliente, telefone, loja, podeEmitir, p
   const [avisos, setAvisos] = useState<string[]>([])
   const [pedindoJustificativa, setPedindoJustificativa] = useState(false)
   const [justificativa, setJustificativa] = useState('')
+  /* Passo "CPF na nota?" antes de emitir, igual ao painel do PDV (01/12/2026). */
+  const [pedindoCpf, setPedindoCpf] = useState(false)
+  const [cpfNota, setCpfNota] = useState(cpf ? mascararCpf(cpf) : '')
 
-  async function rodar(qual: 'emitir' | 'sincronizar' | 'cancelar') {
+  async function rodar(qual: 'emitir' | 'sincronizar' | 'cancelar', cpfNaNota?: string | null) {
+    if (qual === 'emitir' && cpfNaNota) {
+      if (!validarCpf(cpfNaNota)) { setErro('CPF inválido. Confira os números ou emita sem CPF.'); return }
+      cpfNaNota = cpfNaNota.replace(/\D/g, '')
+    }
     setOcupado(qual); setErro(null); setRecusas([]); setAvisos([])
-    const r = qual === 'emitir'      ? await emitirNotaDaVenda(saleId)
+    if (qual === 'emitir') setPedindoCpf(false)
+    const r = qual === 'emitir'      ? await emitirNotaDaVenda(saleId, cpfNaNota ?? null)
             : qual === 'sincronizar' ? await sincronizarNota(saleId)
             :                          await cancelarNotaDaVenda(saleId, justificativa)
     setOcupado(null)
@@ -422,7 +431,7 @@ function BlocoFiscal({ saleId, nfce, cpf, cliente, telefone, loja, podeEmitir, p
           )}
 
           {EMISSAO_NOTA_ATIVA && !autorizada && status !== 'cancelada' && lojaEmite && (
-            <Button size="sm" variant="outline" onClick={() => rodar('emitir')} loading={ocupado === 'emitir'}>
+            <Button size="sm" variant="outline" onClick={() => { setErro(null); setPedindoCpf(true) }} loading={ocupado === 'emitir'}>
               <FileText size={13} /> {status ? 'Tentar de novo' : 'Emitir nota fiscal'}
             </Button>
           )}
@@ -460,6 +469,26 @@ function BlocoFiscal({ saleId, nfce, cpf, cliente, telefone, loja, podeEmitir, p
               Cancelar nota
             </Button>
           )}
+        </div>
+      )}
+
+      {pedindoCpf && (
+        <div className={styles.fiscalCancelar} data-novidade="cpf-na-nota">
+          <input
+            className={styles.fiscalJustificativa}
+            value={cpfNota}
+            onChange={e => setCpfNota(mascararCpf(e.target.value))}
+            onKeyDown={e => { if (e.key === 'Enter' && cpfNota) rodar('emitir', cpfNota) }}
+            placeholder="CPF na nota? 000.000.000-00"
+            inputMode="numeric"
+            autoFocus
+          />
+          <Button size="sm" onClick={() => rodar('emitir', cpfNota)} disabled={!cpfNota} loading={ocupado === 'emitir'}>
+            Emitir com CPF
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => rodar('emitir', null)} loading={ocupado === 'emitir'}>
+            Emitir sem CPF
+          </Button>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { CheckCircle2, FileText, X, MessageCircle, Printer } from 'lucide-react'
 import { emitirNotaDaVenda, vendaEmiteNota, type NotaDaVenda } from '@/app/(sistema)/vendas/fiscal'
 import { linkDaNotaNoWhatsApp } from '@/lib/fiscal/enviarDanfe'
+import { mascararCpf, validarCpf } from '@/lib/cpf'
 import { EMISSAO_NOTA_ATIVA, MSG_EMISSAO_EM_BREVE } from '@/lib/fiscal/emissaoAtiva'
 import styles from './PainelNota.module.css'
 
@@ -22,7 +23,7 @@ import styles from './PainelNota.module.css'
  * Usado no PDV e na lista de Vendas (depois de lançar por /vendas/nova).
  */
 export default function PainelNota({ saleId, aviso, info, onFechar }: { saleId: string; aviso?: string; info?: string; onFechar: () => void }) {
-  const [estado, setEstado] = useState<'pronta' | 'emitindo' | 'ok' | 'erro'>('pronta')
+  const [estado, setEstado] = useState<'pronta' | 'cpf' | 'emitindo' | 'ok' | 'erro'>('pronta')
   /*
    * Esta venda pode ganhar nota?
    *
@@ -38,11 +39,23 @@ export default function PainelNota({ saleId, aviso, info, onFechar }: { saleId: 
   const [linkWhats, setLinkWhats] = useState<string | null>(null)
   /* O que ficou fora da nota sem impedir a emissão (o conserto). */
   const [avisos, setAvisos] = useState<string[]>([])
+  /*
+   * Passo "CPF na nota?" (01/12/2026, pedido do Felipe): antes de emitir, a
+   * vendedora pergunta. Vem preenchido com o CPF da venda ou do cadastro; ela
+   * emite com ele, corrige ou emite sem. Saiu o "+ CPF na nota" da venda: a
+   * pergunta mora só aqui, na hora em que a nota é feita.
+   */
+  const [cpf, setCpf] = useState('')
+  const [erroCpf, setErroCpf] = useState<string | null>(null)
 
   useEffect(() => {
     let vivo = true
     vendaEmiteNota(saleId)
-      .then(r => { if (vivo) setNota(r) })
+      .then(r => {
+        if (!vivo) return
+        setNota(r)
+        if (r.cpfSugerido) setCpf(mascararCpf(r.cpfSugerido))
+      })
       .catch(() => {
         if (vivo) setNota({
           emite: false, falhou: true,
@@ -52,9 +65,18 @@ export default function PainelNota({ saleId, aviso, info, onFechar }: { saleId: 
     return () => { vivo = false }
   }, [saleId])
 
-  async function emitir() {
-    setEstado('emitindo'); setMensagem(null)
-    const r = await emitirNotaDaVenda(saleId)
+  function perguntarCpf() {
+    setErroCpf(null); setMensagem(null); setEstado('cpf')
+  }
+
+  function emitirComCpf() {
+    if (!validarCpf(cpf)) { setErroCpf('CPF inválido. Confira os números ou emita sem CPF.'); return }
+    emitir(cpf.replace(/\D/g, ''))
+  }
+
+  async function emitir(cpfNaNota: string | null) {
+    setEstado('emitindo'); setMensagem(null); setErroCpf(null)
+    const r = await emitirNotaDaVenda(saleId, cpfNaNota)
     setAvisos(r.avisos ?? [])
     if (r.success) {
       setEstado('ok')
@@ -102,9 +124,33 @@ export default function PainelNota({ saleId, aviso, info, onFechar }: { saleId: 
       {estado === 'pronta' && nota?.emite && EMISSAO_NOTA_ATIVA && (
         <div className={styles.painelEscolha}>
           <span className={styles.painelInfo}>A cliente quer nota?</span>
-          <button className={styles.btnNota} onClick={emitir} data-novidade="emitir-nota-fiscal">
+          <button className={styles.btnNota} onClick={perguntarCpf} data-novidade="emitir-nota-fiscal">
             <FileText size={14} /> Emitir nota fiscal
           </button>
+        </div>
+      )}
+      {estado === 'cpf' && (
+        <div className={styles.painelCpf} data-novidade="cpf-na-nota">
+          <label className={styles.painelCpfCampo}>
+            <span>CPF na nota?</span>
+            <input
+              value={cpf}
+              onChange={e => { setCpf(mascararCpf(e.target.value)); setErroCpf(null) }}
+              onKeyDown={e => { if (e.key === 'Enter') emitirComCpf() }}
+              placeholder="000.000.000-00"
+              inputMode="numeric"
+              autoFocus
+            />
+          </label>
+          <div className={styles.painelCpfAcoes}>
+            <button className={styles.btnNota} onClick={emitirComCpf} disabled={!cpf}>
+              <FileText size={14} /> Emitir com CPF
+            </button>
+            <button className={styles.btnSemCpf} onClick={() => emitir(null)}>
+              Emitir sem CPF
+            </button>
+          </div>
+          {erroCpf && <div className={styles.painelErro}>{erroCpf}</div>}
         </div>
       )}
       {estado === 'pronta' && nota && !nota.emite && nota.motivo && (
@@ -148,7 +194,7 @@ export default function PainelNota({ saleId, aviso, info, onFechar }: { saleId: 
           {mensagem}
           {/* Falhar não pode ser o fim: quase toda recusa é corrigível e a
               janela de 5 minutos ainda pode estar aberta. */}
-          <button className={styles.btnTentar} onClick={emitir}>Tentar de novo</button>
+          <button className={styles.btnTentar} onClick={perguntarCpf}>Tentar de novo</button>
         </div>
       )}
     </div>
