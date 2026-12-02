@@ -519,6 +519,7 @@ function TransacoesTab({ stores, podeTrocarLoja, users, categories, initialTrans
     { value: '', label: 'Todos' },
     { value: 'completed', label: 'Pago' },
     { value: 'pending', label: 'Pendente' },
+    { value: 'vencendo', label: 'Vencidas e do mês' },
   ]
 
   const pendTotal = useMemo(() => pendencias.reduce((s, t) => s + t.amount, 0), [pendencias])

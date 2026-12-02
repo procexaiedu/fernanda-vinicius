@@ -70,7 +70,8 @@ async function foraDaLoja(
 
 export interface TransactionFilters {
   type?: 'income' | 'expense' | ''
-  status?: 'completed' | 'pending' | ''
+  /** 'vencendo': pendente já vencida ou que vence até o fim do mês atual (pedido da Eleandra, 02/12/2026). */
+  status?: 'completed' | 'pending' | 'vencendo' | ''
   storeId?: string
   category?: string
   dateFrom?: string
@@ -163,12 +164,19 @@ export async function buscarTransacoes(filters: TransactionFilters): Promise<{ d
     .order('created_at', { ascending: false })
 
   if (filters.type)     q = q.eq('type', filters.type)
-  if (filters.status)   q = q.eq('status', filters.status)
+  /* "Vencidas e do mês": ignora o período. Conta vencida de meses atrás é
+   * justamente o que ela precisa ver; o limite é o último dia do mês atual. */
+  const vencendo = filters.status === 'vencendo'
+  if (vencendo) {
+    const [a, m] = hojeSP().split('-').map(Number)
+    const fimDoMes = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)
+    q = q.eq('status', 'pending').not('due_date', 'is', null).lte('due_date', fimDoMes)
+  } else if (filters.status) q = q.eq('status', filters.status)
   if (loja)             q = q.eq('store_id', loja)
   if (filters.category) q = q.eq('category', filters.category)
   // Período casa com o lançamento OU com o vencimento: uma conta lançada em
   // outubro que vence em novembro precisa aparecer quando se filtra novembro.
-  if (filters.dateFrom || filters.dateTo) {
+  if (!vencendo && (filters.dateFrom || filters.dateTo)) {
     const faixa = (col: string) => [
       filters.dateFrom ? `${col}.gte.${filters.dateFrom}` : null,
       filters.dateTo   ? `${col}.lte.${filters.dateTo}`   : null,
@@ -206,7 +214,7 @@ export async function buscarTransacoes(filters: TransactionFilters): Promise<{ d
   /* Meses futuros: as recorrentes aparecem como previstas, sem gravar nada.
    * Só despesa pendente da loja: com outro filtro, elas não fariam parte. */
   const cabemPrevistas = filters.dateTo && filters.type !== 'income'
-    && filters.status !== 'completed' && !filters.userId
+    && filters.status !== 'completed' && !vencendo && !filters.userId
   if (cabemPrevistas) {
     try {
       const previstas = await buscarPrevistas(admin, loja, filters.dateFrom ?? null, filters.dateTo!)
