@@ -1026,7 +1026,7 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
   const [saving, setSaving] = useState(false)
   const gravando = useRef(false)
   const [conferencia, setConferencia] = useState<{
-    data: VendaFormData; pecas: number; total: number
+    data: VendaFormData; pecas: number; total: number; troca: number
   } | null>(null)
   const [repeticao, setRepeticao] = useState<{ nome: string; continuar: () => void } | null>(null)
   const rowsAtuais = useRef(rows)
@@ -1856,7 +1856,11 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
       data: formData,
       pecas: activeRows.filter(r => !r.isTroca && !r.isService && !r.isConserto)
         .reduce((s, r) => s + Number(r.quantity), 0),
-      total,
+      /* Com troca, o "Total final" era o das peças levadas, sem abater a peça
+       * devolvida: a vendedora via R$ 800 onde a cliente paga R$ 600 (02/12/2026).
+       * Mostra a troca e o que se cobra, igual ao rodapé da boleta. */
+      total: creditoTroca > 0 ? aCobrar : total,
+      troca: creditoTroca,
     })
   }
 
@@ -2716,7 +2720,10 @@ export default function NovaVendaForm({ stores, products, customers: initialCust
                 digitada porque a data vinha como hoje e ninguém trocava. */}
             <div><span>Vai para o caixa de</span><strong>{saleDate.split('-').reverse().join('/')}</strong></div>
             <div><span>Peças</span><strong>{conferencia?.pecas}</strong></div>
-            <div><span>Total final</span><strong>{fmt(conferencia?.total ?? 0)}</strong></div>
+            {!!conferencia?.troca && conferencia.troca > 0 && (
+              <div><span>Troca</span><strong>− {fmt(conferencia.troca)}</strong></div>
+            )}
+            <div><span>{conferencia?.troca ? 'A cobrar' : 'Total final'}</span><strong>{fmt(conferencia?.total ?? 0)}</strong></div>
           </div>
           {saleDate !== today() && (
             <p><strong>Atenção:</strong> esta venda não vai para o caixa de hoje.</p>
