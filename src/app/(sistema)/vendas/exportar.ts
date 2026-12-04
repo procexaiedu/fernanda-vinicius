@@ -3,6 +3,10 @@
 import { lojaDoEscopo, requireProfile } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { emLotes } from '@/lib/supabase/em-lotes'
+import { apurarLoja } from '@/lib/metas/lojaServer'
+import { baseDaVenda } from '@/lib/metas/loja'
+import { chaveVendedora } from '@/lib/vendedoras'
+import { diretorioVendedoras } from '@/lib/vendedoras-server'
 
 /**
  * Peças de cada venda para a planilha de Vendas (chamado #35, 17/11/2026).
@@ -23,6 +27,28 @@ export interface PecasDaVenda {
   codigos: string
   pecas: number
   custo: number
+  /** Base da comissão: líquido sem conserto, troca só pela diferença (regra de Metas). */
+  baseComissao: number
+  /** % do mês da venda (faixa da meta da loja); null se a venda não tem vendedora. */
+  pctComissao: number | null
+  comissao: number
+}
+
+/**
+ * Aba "Comissão por vendedora" (03/12/2026, chamado #35: "a comissão é
+ * calculada no valor líquido"). É a MESMA apuração da tela de Metas, mês a
+ * mês e do mês inteiro (não só do filtro), para o número bater com ela.
+ */
+export interface ComissaoDoMes {
+  mes: string
+  vendedora: string
+  vendas: number
+  base: number
+  pct: number
+  comissao: number
+  meta: number
+  realizadoLoja: number
+  bateu: boolean
 }
 
 export interface ItemVendido {
@@ -42,7 +68,7 @@ export interface ItemVendido {
 }
 
 export type ResultadoPecas =
-  | { success: true; porVenda: Record<string, PecasDaVenda>; itens: ItemVendido[] }
+  | { success: true; porVenda: Record<string, PecasDaVenda>; itens: ItemVendido[]; comissoes: ComissaoDoMes[] }
   | { success: false; error: string }
 
 const MAX_VENDAS = 6400
@@ -65,11 +91,16 @@ export async function pecasParaExportar(saleIds: string[]): Promise<ResultadoPec
   try {
     /* Só vendas da loja da sessão: um id de outra loja mandado pelo navegador é ignorado. */
     const vendas = await emLotes(saleIds, lote => {
-      let q = admin.from('sales').select('id, created_at').in('id', lote)
+      let q = admin.from('sales').select('id, created_at, sale_date, total, status, store_id, seller_id, seller_person_id').in('id', lote)
       if (loja) q = q.eq('store_id', loja)
       return q
     }, 'as vendas')
-    const permitidas = vendas.map(v => (v as { id: string }).id)
+    type VendaLida = {
+      id: string; created_at: string; sale_date: string; total: number | string; status: string
+      store_id: string; seller_id: string | null; seller_person_id: string | null
+    }
+    const vendasLidas = vendas as unknown as VendaLida[]
+    const permitidas = vendasLidas.map(v => v.id)
     const criadaEm = new Map(vendas.map(v => [(v as { id: string }).id, String((v as { created_at: string }).created_at)]))
 
     const itens = await emLotes(permitidas, lote =>
@@ -103,8 +134,8 @@ export async function pecasParaExportar(saleIds: string[]): Promise<ResultadoPec
     }
     const listaItens: ItemVendido[] = []
 
-    const acumulado = new Map<string, { ordem: string[]; qtd: Map<string, number>; pecas: number; custo: number }>()
-    for (const id of permitidas) acumulado.set(id, { ordem: [], qtd: new Map(), pecas: 0, custo: 0 })
+    const acumulado = new Map<string, { ordem: string[]; qtd: Map<string, number>; pecas: number; custo: number; conserto: number }>()
+    for (const id of permitidas) acumulado.set(id, { ordem: [], qtd: new Map(), pecas: 0, custo: 0, conserto: 0 })
 
     for (const i of itens) {
       const a = acumulado.get(i.sale_id)
@@ -112,6 +143,7 @@ export async function pecasParaExportar(saleIds: string[]): Promise<ResultadoPec
       const p = Array.isArray(i.products) ? i.products[0] : i.products
       const qtd = Number(i.quantity) || 0
       a.custo += Math.round((Number(i.unit_cost) || 0) * qtd * 100) / 100
+      if (p?.is_service) a.conserto += Number(i.subtotal) || 0
       /* Conserto não é peça: entra no valor da venda, mas não na lista de códigos. */
       const codigo = p?.is_service ? 'Conserto' : (p?.code?.trim() || 'Sem código')
       if (!p?.is_service) a.pecas += qtd
@@ -138,15 +170,68 @@ export async function pecasParaExportar(saleIds: string[]): Promise<ResultadoPec
       a.qtd.set(codigo, (a.qtd.get(codigo) ?? 0) + qtd)
     }
 
+    /* ── Comissão ─────────────────────────────────────────────────────────
+     * Crédito da troca = peças DEVOLVIDAS abatidas da venda nova (igual a Metas). */
+    const trocas = await emLotes(permitidas, lote =>
+      admin.from('exchanges').select('id, sale_id').in('sale_id', lote), 'as trocas das vendas',
+    ) as unknown as { id: string; sale_id: string | null }[]
+    const creditoPorVenda = new Map<string, number>()
+    if (trocas.length) {
+      const vendaDaTroca = new Map(trocas.filter(t => t.sale_id).map(t => [t.id, t.sale_id as string]))
+      const devolvidos = await emLotes([...vendaDaTroca.keys()], lote =>
+        admin.from('exchange_items').select('exchange_id, quantity, unit_price')
+          .in('exchange_id', lote).eq('direction', 'returned'), 'as peças devolvidas nas trocas',
+      ) as unknown as { exchange_id: string; quantity: number; unit_price: number | string }[]
+      for (const d of devolvidos) {
+        const venda = vendaDaTroca.get(d.exchange_id)
+        if (venda) creditoPorVenda.set(venda, (creditoPorVenda.get(venda) ?? 0) + Number(d.unit_price) * Number(d.quantity))
+      }
+    }
+
+    /* A % depende do mês (a loja bateu a meta daquele mês?). Lojas são
+     * isoladas: a exportação é sempre de uma loja só. */
+    const lojaDasVendas = loja ?? vendasLidas[0]?.store_id ?? null
+    const meses = [...new Set(vendasLidas.map(v => String(v.sale_date).slice(0, 7)))].sort()
+    const apuracoes = new Map<string, Awaited<ReturnType<typeof apurarLoja>>>()
+    if (lojaDasVendas) {
+      for (const mes of meses) apuracoes.set(mes, await apurarLoja(lojaDasVendas, mes))
+    }
+
+    const nomes = new Map((await diretorioVendedoras()).map(u => [u.id as string, String(u.full_name ?? '')]))
+    const comissoes: ComissaoDoMes[] = []
+    for (const [mes, ap] of apuracoes) {
+      for (const c of [...ap.porVendedora].sort((x, y) => y.base - x.base)) {
+        comissoes.push({
+          mes, vendedora: nomes.get(c.sellerId) ?? 'Vendedora', vendas: c.vendas, base: c.base, pct: c.pct,
+          comissao: c.comissao, meta: ap.progresso.meta, realizadoLoja: ap.progresso.realizado, bateu: ap.progresso.bateu,
+        })
+      }
+      if (ap.semVendedora > 0) {
+        comissoes.push({
+          mes, vendedora: 'Sem vendedora (não gera comissão)', vendas: 0, base: ap.semVendedora, pct: 0, comissao: 0,
+          meta: ap.progresso.meta, realizadoLoja: ap.progresso.realizado, bateu: ap.progresso.bateu,
+        })
+      }
+    }
+
+    const venda = new Map(vendasLidas.map(v => [v.id, v]))
     const porVenda: Record<string, PecasDaVenda> = {}
     for (const [id, a] of acumulado) {
+      const v = venda.get(id)!
+      const cancelada = v.status === 'cancelled'
+      const base = cancelada ? 0 : baseDaVenda(Number(v.total), a.conserto, creditoPorVenda.get(id) ?? 0)
+      const temVendedora = !!chaveVendedora(v)
+      const pct = temVendedora && !cancelada ? (apuracoes.get(String(v.sale_date).slice(0, 7))?.progresso.pctComissao ?? null) : null
       porVenda[id] = {
         codigos: a.ordem.map(c => (a.qtd.get(c)! > 1 ? `${c} (${a.qtd.get(c)}x)` : c)).join(', '),
         pecas: a.pecas,
         custo: Math.round(a.custo * 100) / 100,
+        baseComissao: base,
+        pctComissao: pct,
+        comissao: pct === null ? 0 : Math.round(base * pct) / 100,
       }
     }
-    return { success: true, porVenda, itens: listaItens }
+    return { success: true, porVenda, itens: listaItens, comissoes }
   } catch (e) {
     console.error('[vendas] exportar:', e)
     return { success: false, error: 'Não consegui montar a planilha. Tente de novo.' }

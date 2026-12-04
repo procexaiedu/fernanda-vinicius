@@ -11,7 +11,7 @@ import {
 import { montarXlsxAbas, baixarXlsx, dataXlsx, zip, type ColunaXlsx } from '@/lib/exportar/xlsx'
 import { xmlDoMes } from './xmlDoMes'
 import { nomeArquivo } from '@/lib/exportar/csv'
-import { pecasParaExportar, type PecasDaVenda, type ItemVendido } from './exportar'
+import { pecasParaExportar, type PecasDaVenda, type ItemVendido, type ComissaoDoMes } from './exportar'
 import btn from '@/components/ui/Button.module.css'
 import Badge from '@/components/ui/Badge'
 import SeletorPeriodo from '@/components/ui/SeletorPeriodo'
@@ -303,6 +303,11 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
       { titulo: 'Pagamento',        valor: s => s.payment_summary ?? '', largura: 24 },
       { titulo: 'Custo',            valor: s => s.p?.custo ?? null, formato: 'dinheiro', largura: 12 },
       { titulo: 'Margem',           valor: s => (s.p ? centavos(s.total - s.p.custo) : null), formato: 'dinheiro', largura: 12 },
+      /* Comissão (03/12/2026): base = líquido sem conserto, troca pela diferença;
+       * % = faixa da meta da loja no mês da venda (igual a Configurações → Metas). */
+      { titulo: 'Base comissão',    valor: s => s.p?.baseComissao ?? null, formato: 'dinheiro', largura: 14 },
+      { titulo: '% comissão',       valor: s => (s.p?.pctComissao != null ? `${String(s.p.pctComissao).replace('.', ',')}%` : ''), largura: 11 },
+      { titulo: 'Comissão',         valor: s => (s.p?.pctComissao != null ? s.p.comissao : null), formato: 'dinheiro', largura: 12 },
     ]
     /* Aba "Produtos": uma linha por peça, na ordem da lista de vendas. */
     const vendaPorId = new Map(filtered.map(s => [s.id, s]))
@@ -328,10 +333,23 @@ export default function VendasClient({ sales: initial, stores, sellers, closings
       { titulo: 'Margem',            valor: i => centavos(i.valorBruto - i.custo), formato: 'dinheiro', largura: 12 },
       { titulo: 'Cliente',           valor: i => i.v.customer_name ?? '', largura: 24 },
     ]
+    /* Aba "Comissão": mês inteiro de cada mês do filtro, como na tela de Metas. */
+    const colunasComissao: ColunaXlsx<ComissaoDoMes>[] = [
+      { titulo: 'Mês',                valor: c => `${c.mes.slice(5, 7)}/${c.mes.slice(0, 4)}`, largura: 9 },
+      { titulo: 'Vendedora',          valor: c => c.vendedora, largura: 26 },
+      { titulo: 'Vendas',             valor: c => c.vendas, largura: 8 },
+      { titulo: 'Base (líquido)',     valor: c => c.base, formato: 'dinheiro', largura: 14 },
+      { titulo: '% comissão',         valor: c => `${String(c.pct).replace('.', ',')}%`, largura: 11 },
+      { titulo: 'Comissão',           valor: c => c.comissao, formato: 'dinheiro', largura: 12 },
+      { titulo: 'Meta da loja',       valor: c => c.meta, formato: 'dinheiro', largura: 13 },
+      { titulo: 'Realizado da loja',  valor: c => c.realizadoLoja, formato: 'dinheiro', largura: 15 },
+      { titulo: 'Bateu a meta?',      valor: c => (c.bateu ? 'Sim' : 'Não'), largura: 12 },
+    ]
     baixarXlsx(
       montarXlsxAbas([
         { nome: 'Vendas', linhas, colunas },
         { nome: 'Produtos', linhas: itens, colunas: colunasItens },
+        { nome: 'Comissão', linhas: r.comissoes, colunas: colunasComissao },
       ]),
       nomeArquivo('vendas', new Date()).replace(/\.csv$/, '.xlsx'),
     )

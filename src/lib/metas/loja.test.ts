@@ -33,13 +33,16 @@ test('troca em que leva menos do que devolveu não fica negativa', () => {
   assert.equal(baseDaVenda(80, 0, 100), 0)
 })
 
-test('mês recortado em Brasília, não no fuso do servidor', () => {
-  assert.deepEqual(limitesDoMesSP('2026-10'), { inicio: '2026-10-01T00:00:00-03:00', fim: '2026-11-01T00:00:00-03:00' })
-  assert.deepEqual(limitesDoMesSP('2026-12'), { inicio: '2026-12-01T00:00:00-03:00', fim: '2027-01-01T00:00:00-03:00' })
-  // 31/10 às 22h em Brasília = 01/11 01h UTC: continua sendo outubro
-  const venda = new Date('2026-10-31T22:00:00-03:00').getTime()
+test('mês recortado na data gravada da venda (meia-noite UTC)', () => {
+  assert.deepEqual(limitesDoMesSP('2026-10'), { inicio: '2026-10-01T00:00:00Z', fim: '2026-11-01T00:00:00Z' })
+  assert.deepEqual(limitesDoMesSP('2026-12'), { inicio: '2026-12-01T00:00:00Z', fim: '2027-01-01T00:00:00Z' })
+  // sale_date é a data à meia-noite UTC: 01/10 é outubro, 01/11 já não é
   const { inicio, fim } = limitesDoMesSP('2026-10')
-  assert.ok(venda >= new Date(inicio).getTime() && venda < new Date(fim).getTime())
+  const dia1 = new Date('2026-10-01T00:00:00Z').getTime()
+  const dia31 = new Date('2026-10-31T00:00:00Z').getTime()
+  const novembro = new Date('2026-11-01T00:00:00Z').getTime()
+  assert.ok(dia1 >= new Date(inicio).getTime() && dia31 < new Date(fim).getTime())
+  assert.ok(novembro >= new Date(fim).getTime())
 })
 
 test('dias restantes contam hoje', () => {

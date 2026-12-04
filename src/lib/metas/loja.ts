@@ -97,11 +97,17 @@ export function baseDaVenda(total: number, conserto: number, creditoTroca: numbe
  * O `monthBounds` antigo usava o fuso do SERVIDOR (UTC no container): venda
  * depois das 21h do último dia caía no mês seguinte. O Brasil não tem horário
  * de verão desde 2019, então -03:00 é fixo.
+ *
+ * 03/12/2026: mas `sale_date` é a DATA da venda gravada à meia-noite UTC
+ * (o PDV escolhe o dia, não a hora). Com o corte em -03:00, a venda do dia 1º
+ * (00:00Z = 21h da véspera em Brasília) caía no mês anterior: 7 vendas de
+ * 01/10 de Campinas foram para setembro e uma de 01/12 de Brasília entrou em
+ * novembro. O corte agora é na mesma referência em que a data é gravada.
  */
 export function limitesDoMesSP(mes: string): { inicio: string; fim: string } {
   const [y, m] = mes.split('-').map(Number)
   const prox = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
-  return { inicio: `${mes}-01T00:00:00-03:00`, fim: `${prox}-01T00:00:00-03:00` }
+  return { inicio: `${mes}-01T00:00:00Z`, fim: `${prox}-01T00:00:00Z` }
 }
 
 export function diasNoMes(mes: string): number {
