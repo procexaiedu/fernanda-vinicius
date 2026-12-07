@@ -1,0 +1,78 @@
+/* Janela "Comissão das vendedoras" (07/12/2026). text-transform: none porque o
+   cartão da meta usa rótulos em caixa alta e a janela não deve herdar. */
+.olho {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-secondary);
+  transition: color .15s, border-color .15s;
+}
+.olho:hover { color: var(--accent); border-color: var(--accent); }
+
+.caixa { text-transform: none; letter-spacing: normal; display: flex; flex-direction: column; gap: 18px; }
+
+.cab { display: flex; align-items: center; gap: 12px; }
+.cab > div { flex: 1; min-width: 0; }
+.titulo { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.sub { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.fechar {
+  border: none; background: none; color: var(--text-muted); font-size: 24px; line-height: 1;
+  cursor: pointer; padding: 4px 6px; border-radius: 6px; align-self: flex-start;
+}
+.fechar:hover { color: var(--text-primary); background: var(--bg-elevated, rgba(127,127,127,.12)); }
+.voltar {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+  border-radius: 8px; border: 1px solid var(--border); background: none; color: var(--text-secondary); cursor: pointer;
+}
+.voltar:hover { color: var(--accent); border-color: var(--accent); }
+
+.avatar, .avatarP {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border-radius: 50%; font-weight: 700; color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.avatar { width: 40px; height: 40px; font-size: 17px; }
+.avatarP { width: 34px; height: 34px; font-size: 14px; }
+
+.msg { margin: 0; font-size: 14px; color: var(--text-secondary); }
+
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.linha {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--bg-surface);
+  color: var(--text-primary); font: inherit; cursor: pointer; text-align: left;
+  transition: border-color .15s, transform .15s;
+}
+.linha:hover { border-color: var(--accent); transform: translateY(-1px); }
+.linhaNome { flex: 1; display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
+.linhaNome small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
+.linhaValor { font-weight: 700; font-size: 15px; color: var(--accent); }
+.seta { color: var(--text-muted); }
+
+.detalhe { display: flex; flex-direction: column; gap: 14px; }
+
+.hero {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px;
+  border-radius: 14px; border: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.04));
+}
+.heroRotulo { font-size: 13px; color: var(--text-secondary); }
+.heroValor { font-size: 32px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.heroExtra { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.heroExtra b { color: var(--success); }
+
+.grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cartao {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--bg-surface);
+}
+.cartao span { font-size: 12px; color: var(--text-muted); }
+.cartao strong { font-size: 17px; color: var(--text-primary); }
+
+.meta { display: flex; flex-direction: column; gap: 6px; }
+.metaTopo { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
+.trilho { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.barra { height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s; }
+.barraOk { background: var(--success); }
+.metaFalta { font-size: 13px; color: var(--text-secondary); }
+
+.nota { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }

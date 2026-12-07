@@ -33,6 +33,8 @@ export type ResultadoComissoes =
       pctBateu: number
       bateu: boolean
       falta: number
+      meta: number
+      realizado: number
       vendedoras: ComissaoDaVendedora[]
     }
   | { success: false; error: string }
@@ -70,7 +72,7 @@ export async function comissoesDasVendedoras(): Promise<ResultadoComissoes> {
       }
     }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
-    return { success: true, mes, pctHoje: p.pctComissao, pctBateu: p.pctBateu, bateu: p.bateu, falta: p.falta, vendedoras }
+    return { success: true, mes, pctHoje: p.pctComissao, pctBateu: p.pctBateu, bateu: p.bateu, falta: p.falta, meta: p.meta, realizado: p.realizado, vendedoras }
   } catch (e) {
     console.error('[comissões das vendedoras]', e)
     return { success: false, error: 'Não consegui calcular as comissões agora. Tente de novo em instantes.' }
