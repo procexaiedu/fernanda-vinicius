@@ -2,6 +2,7 @@ import { Target } from 'lucide-react'
 import type { ProgressoLoja } from '@/lib/metas/loja'
 import { monthLabel } from '@/lib/metas/compute'
 import { formatarDinheiro } from '@/lib/dinheiro'
+import ComissoesVendedoras from './ComissoesVendedoras'
 import styles from './MetaLojaCard.module.css'
 
 /*
@@ -32,7 +33,10 @@ export default function MetaLojaCard({ progresso, nomeLoja, erro }: {
         <span className={styles.rotulo}>
           <Target size={14} /> Meta da loja · {monthLabel(p.mes)}{nomeLoja ? ` · ${nomeLoja}` : ''}
         </span>
-        <span className={`${styles.pct} ${p.bateu ? styles.pctBateu : ''}`}>{Math.floor(p.pct)}%</span>
+        <span className={styles.topoDireita}>
+          <span className={`${styles.pct} ${p.bateu ? styles.pctBateu : ''}`}>{Math.floor(p.pct)}%</span>
+          <ComissoesVendedoras />
+        </span>
       </div>
 
       <div className={styles.valores}>
