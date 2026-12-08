@@ -199,11 +199,13 @@ export default function BlocoAcertos({ id, onMudou }: {
 
       {/* Em zero a barra vazia virava um bloco cinza atravessado, lido como
           divisor quebrado. Só aparece quando há o que mostrar. */}
-      {lote.acertado > 0 && (
+      {/* A barra é o quanto do lote já se resolveu: pago + devolvido (08/12/2026).
+          Só o pago deixava o lote quitado com a barra pela metade. */}
+      {(lote.acertado > 0 || lote.devolvido > 0) && (
         <div className={styles.barra}>
           <div
             className={styles.barraCheia}
-            style={{ width: `${Math.min(100, (lote.acertado / (lote.total || 1)) * 100)}%` }}
+            style={{ width: `${quitado ? 100 : Math.min(100, ((lote.acertado + lote.devolvido) / (lote.total || 1)) * 100)}%` }}
           />
         </div>
       )}

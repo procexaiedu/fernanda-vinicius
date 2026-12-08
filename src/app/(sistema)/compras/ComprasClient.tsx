@@ -269,7 +269,13 @@ export default function ComprasClient({ purchases, consignments }: Props) {
                         {/* Consignado não tem pagamento na entrada: mostrar
                             "Pendente" faria parecer conta atrasada. O que ele
                             tem é acerto, e isso vive no lote. */}
-                        {row.consignment_id
+                        {/* Lote fechado não é mais "a acertar" (08/12/2026): a linha
+                            segue o status do lote, igual ao detalhe. */}
+                        {row.consignment_id && row.consignmentStatus === 'settled'
+                          ? <span className={styles.statusPaid}><CheckCircle size={12} /> Acertado</span>
+                          : row.consignment_id && row.consignmentStatus === 'returned'
+                          ? <span className={styles.statusPaid}><CheckCircle size={12} /> Devolvido</span>
+                          : row.consignment_id
                           ? <span className={styles.statusActive}><RefreshCw size={12} /> A acertar</span>
                           : row.paymentStatus === 'paid'
                           ? <span className={styles.statusPaid}><CheckCircle size={12} /> Pago</span>
