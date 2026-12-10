@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- Brasília: taxas do Mercado Pago com antecipação (cai no mesmo dia) e até 18x
+-- Brasília: taxas do Mercado Pago com antecipação (cai no mesmo dia) (PDV segue 6x)
 -- 10/12/2026 — chamado #44 (Eleandra)
 --
 -- POR QUÊ: Brasília passou a receber tudo antecipado no Mercado Pago (proposta
@@ -53,17 +53,8 @@ select s.id, 'Laranjinha', t.card_type, b.brand, 0, 0, false
 on conflict (store_id, acquirer, card_type, brand)
   do update set prazo_dias = 0, intervalo_dias = 0, dia_util = false, updated_at = now();
 
--- 4. PDV de Brasília parcela até 18x
-update fv.settings st set value = '18'
-  from fv.stores s
- where st.store_id = s.id and s.name = 'Brasília'
-   and st.key in ('max_installments_default', 'max_installments_above_3k');
-
-insert into fv.settings (store_id, key, value)
-select s.id, k.key, '18'
-  from fv.stores s cross join (values ('max_installments_default'), ('max_installments_above_3k')) k(key)
- where s.name = 'Brasília'
-   and not exists (select 1 from fv.settings x where x.store_id = s.id and x.key = k.key);
+-- 4. PDV de Brasília continua em 6x (Eleandra, 10/12 18:40: "Somente 6 está bom").
+--    As taxas até 18x ficam cadastradas, sem uso enquanto o PDV limitar a 6x.
 
 -- Trava: Brasília tem de existir e ter 14 bandeiras × 19 células.
 do $$
