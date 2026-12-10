@@ -6,14 +6,14 @@ import { BANDEIRAS, type TaxaCelula } from '@/lib/taxasCartao'
 import styles from './TaxasClient.module.css'
 
 /*
- * Uma grade: bandeira na linha, Débito e Crédito 1x–12x na coluna. Cada célula
+ * Uma grade: bandeira na linha, Débito e Crédito 1x–18x na coluna. Cada célula
  * salva sozinha ao sair do campo. Célula vazia = sem taxa: a venda entra pelo
  * valor cheio e o fluxo de caixa avisa "sem taxa" (Hipercard e 7x–12x hoje).
  */
 
 const COLUNAS: { card_type: 'debit' | 'credit'; installments: number; label: string }[] = [
   { card_type: 'debit', installments: 1, label: 'Débito' },
-  ...Array.from({ length: 12 }, (_, i) => ({ card_type: 'credit' as const, installments: i + 1, label: i === 0 ? 'Crédito 1x' : `${i + 1}x` })),
+  ...Array.from({ length: 18 }, (_, i) => ({ card_type: 'credit' as const, installments: i + 1, label: i === 0 ? 'Crédito 1x' : `${i + 1}x` })),
 ]
 
 const chave = (b: string, t: string, n: number) => `${b}|${t}|${n}`

@@ -29,7 +29,7 @@ export async function salvarTaxa(input: {
   const { store_id, brand, card_type, installments, fee_pct } = input
   if (!/^[a-z_]{2,30}$/.test(brand)) return { success: false, error: 'Bandeira inválida.' }
   if (card_type !== 'debit' && card_type !== 'credit') return { success: false, error: 'Modalidade inválida.' }
-  if (!Number.isInteger(installments) || installments < 1 || installments > 12
+  if (!Number.isInteger(installments) || installments < 1 || installments > 18
       || (card_type === 'debit' && installments !== 1)) {
     return { success: false, error: 'Parcelas inválidas.' }
   }
