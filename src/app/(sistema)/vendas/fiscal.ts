@@ -365,6 +365,7 @@ export async function emitirNotaDaVenda(saleId: string, cpfNaNota?: string | nul
     cnpj: cnpjLoja,
     serie_nfce: emitente.serie_nfce as number,
     ambiente: emitente.ambiente as AmbienteFiscal,
+    cep: emitente.cep as string | null,
   }
 
   // ── Valida antes de gastar viagem ──

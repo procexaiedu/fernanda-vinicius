@@ -18,6 +18,34 @@ export interface EmitenteFiscal {
   cnpj: string
   serie_nfce: number
   ambiente: AmbienteFiscal
+  /** CEP do emitente (fiscal_emitentes.cep). Decide os textos obrigatórios por UF. */
+  cep?: string | null
+}
+
+/** DF = CEPs 70000-000 a 73699-999. */
+export function emitenteNoDf(cep: string | null | undefined): boolean {
+  const n = Number((cep ?? '').replace(/\D/g, '').slice(0, 5))
+  return n >= 70000 && n <= 73699
+}
+
+/**
+ * Texto do DF que o Hiper imprimia em toda NFC-e de Brasília (XML 1594-1596, nov/2026):
+ * programa Nota Legal (Lei Distrital 4.159/2008) com o ICMS a 20% (alíquota interna
+ * do DF) sobre o total, e o endereço do PROCON-DF. Copiado igual para não mudar o que
+ * a loja já emite; o "Trib aprox" (Lei 12.741) o emissor acrescenta depois.
+ */
+export function textoNotaLegalDf(total: number): string {
+  const icms = (Math.round(total * 20) / 100).toFixed(2).replace('.', ',')
+  return `ESTABELECIMENTO INCLUIDO NO PROGRAMA DE - CONCESSAO DE CREDITOS-LEI No 4.159/08 - NOTA LEGAL: ICMS = ${icms} ISS = 0,00 - ` +
+    'PROCON 151 BRASILIA-DF Venancio Shopping - Setor Comercial Sul, Quadra 08, Bloco B-60 Sala 240 Brasilia DF CEP 70.333-90'
+}
+
+function informacoesAdicionais(venda: VendaParaNota, emitente: EmitenteFiscal): string | undefined {
+  const partes = [
+    emitenteNoDf(emitente.cep) ? textoNotaLegalDf(totalDaNota(venda.itens)) : '',
+    venda.observacao ?? '',
+  ].filter(Boolean)
+  return partes.length ? partes.join(' - ') : undefined
 }
 
 export interface ItemVenda {
@@ -430,7 +458,9 @@ export function montarNfce(venda: VendaParaNota, emitente: EmitenteFiscal) {
       ? { cpf_destinatario: venda.cpf_destinatario.replace(/\D/g, '') }
       : {}),
 
-    ...(venda.observacao ? { informacoes_adicionais_contribuinte: venda.observacao } : {}),
+    ...(informacoesAdicionais(venda, emitente)
+      ? { informacoes_adicionais_contribuinte: informacoesAdicionais(venda, emitente) }
+      : {}),
 
     items: venda.itens.map((item, i) => {
       const bruto = item.quantidade * item.valor_unitario

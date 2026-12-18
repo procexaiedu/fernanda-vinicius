@@ -293,3 +293,15 @@ test('webhook: assinatura HMAC do corpo cru confere; corpo alterado ou segredo v
   assert.equal(r.status, 'cancelado')
   assert.equal(r.cnpjEmitente, '12137229000151')
 })
+
+test('DF: texto do Nota Legal com ICMS a 20% do total e PROCON, antes da observação', () => {
+  const v = venda([peca('Colar', 574)], [{ metodo: 'pix', valor: 574, bandeira: 'visa' }])
+  const n = montarNfce({ ...v, observacao: 'Presente' }, { ...emitente, cep: '71600500' }) as { informacoes_adicionais_contribuinte?: string }
+  assert.match(n.informacoes_adicionais_contribuinte!, /^ESTABELECIMENTO INCLUIDO .*NOTA LEGAL: ICMS = 114,80 ISS = 0,00 - PROCON 151 .* - Presente$/)
+})
+
+test('fora do DF (Campinas): sem texto do Nota Legal', () => {
+  const v = venda([peca('Colar', 574)], [{ metodo: 'pix', valor: 574, bandeira: 'visa' }])
+  const n = montarNfce(v, { ...emitente, cep: '13092132' }) as { informacoes_adicionais_contribuinte?: string }
+  assert.equal(n.informacoes_adicionais_contribuinte, undefined)
+})
